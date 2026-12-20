@@ -5,6 +5,8 @@ using System.Windows;
 using System.Windows.Controls;
 using PrivacyGuardian.Models;
 using PrivacyGuardian.Services;
+using System.Diagnostics;
+using System.ComponentModel;
 
 namespace PrivacyGuardian;
 
@@ -152,5 +154,66 @@ public partial class MainWindow : Window
         RoutedEventArgs e)
     {
         LoadChanges();
+    }
+
+    private void OpenSettings_Click(
+    object sender,
+    RoutedEventArgs e)
+    {
+        if (sender is not Button button)
+            return;
+
+        if (button.DataContext is not PrivacySetting setting)
+            return;
+
+        var uri = setting.SettingsUri;
+
+        if (string.IsNullOrWhiteSpace(uri))
+            return;
+
+        // Only allow Windows Settings URIs
+        if (!uri.StartsWith(
+            "ms-settings:",
+            StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        try
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = uri,
+                UseShellExecute = true
+            });
+        }
+        catch (Win32Exception ex)
+        {
+            Debug.WriteLine(
+                $"[Settings Navigation] Failed to open {setting.Id}: " +
+                $"{ex.GetType().Name}"
+            );
+
+            MessageBox.Show(
+                "Unable to open Windows Settings.",
+                "Privacy Guardian",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning
+            );
+        }
+        catch (InvalidOperationException ex)
+        {
+            Debug.WriteLine(
+                $"[Settings Navigation] Failed to open {setting.Id}: " +
+                $"{ex.GetType().Name}"
+            );
+
+            MessageBox.Show(
+                "Unable to open Windows Settings.",
+                "Privacy Guardian",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning
+            );
+        }
     }
 }

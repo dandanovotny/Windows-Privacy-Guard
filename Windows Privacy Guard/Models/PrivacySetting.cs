@@ -19,4 +19,6 @@ public class PrivacySetting
     public string RecommendedValue { get; set; } = string.Empty;
 
     public PrivacyStatus Status { get; set; } = PrivacyStatus.Unknown;
+
+    public string? SettingsUri { get; set; }
 }

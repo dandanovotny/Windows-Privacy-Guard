@@ -100,10 +100,10 @@ public class PrivacyScannerService
         ),
 
         ExecuteScan(
-            ScanAdvertisingId,
-            "windows.advertising_id",
-            "Advertising ID",
-            "Advertising"
+            ScanTailoredExperiences,
+            "windows.tailored_experiences",
+            "Personalized Offers",
+            "Diagnostics"
         ),
 
         // Activity history
@@ -114,6 +114,11 @@ public class PrivacyScannerService
             "Activity History"
         )
     };
+
+        foreach (var setting in settings)
+        {
+            setting.SettingsUri = GetSettingsUri(setting.Id);
+        }
 
         return settings;
     }
@@ -146,6 +151,57 @@ public class PrivacyScannerService
                 Status = PrivacyStatus.Error
             };
         }
+    }
+
+    private static string? GetSettingsUri(string id)
+    {
+        return id switch
+        {
+            // Advertising
+            "windows.advertising_id"
+                => "ms-settings:privacy-general",
+
+            // Clipboard
+            "windows.clipboard_history"
+                => "ms-settings:clipboard",
+
+            "windows.cloud_clipboard"
+                => "ms-settings:clipboard",
+
+            // Device permissions
+            "windows.camera_device_access"
+                => "ms-settings:privacy-webcam",
+
+            "windows.microphone_device_access"
+                => "ms-settings:privacy-microphone",
+
+            "windows.location_services"
+                => "ms-settings:privacy-location",
+
+            // App permissions
+            "windows.camera_access"
+                => "ms-settings:privacy-webcam",
+
+            "windows.microphone_access"
+                => "ms-settings:privacy-microphone",
+
+            "windows.location_access"
+                => "ms-settings:privacy-location",
+
+            // Speech
+            "windows.online_speech_recognition"
+                => "ms-settings:privacy-speech",
+
+            // Diagnostics
+            "windows.diagnostic_data"
+                => "ms-settings:privacy-feedback",
+
+            "windows.tailored_experiences"
+                => "ms-settings:privacy-general",
+
+            // Unknown or unsupported settings
+            _ => null
+        };
     }
 
     private PrivacySetting ScanAdvertisingId()
