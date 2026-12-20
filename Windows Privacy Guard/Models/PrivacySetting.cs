@@ -20,5 +20,15 @@ public class PrivacySetting
 
     public PrivacyStatus Status { get; set; } = PrivacyStatus.Unknown;
 
+    public string StatusDisplay => Status switch
+    {
+        PrivacyStatus.Recommended => "Recommended",
+        PrivacyStatus.NotRecommended => "Not Recommended",
+        PrivacyStatus.Unknown => "Unknown",
+        PrivacyStatus.NotSupported => "Not Supported",
+        PrivacyStatus.Error => "Error",
+        _ => "Unknown"
+    };
+
     public string? SettingsUri { get; set; }
 }
