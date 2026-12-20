@@ -31,86 +31,82 @@ public class PrivacyScannerService
             "Enabled"
         );
 
-        return new PrivacySetting
-        {
-            Id = "windows.advertising_id",
-            Name = "Advertising ID",
-            Description = "Allows apps to use an advertising identifier.",
-            Category = "Advertising",
-
-            CurrentValue = value switch
+        return CreateBooleanSetting(
+            id: "windows.advertising_id",
+            name: "Advertising ID",
+            description: "Allows apps to use an advertising identifier.",
+            category: "Advertising",
+            currentValue: value switch
             {
-                0 => "Disabled",
-                1 => "Enabled",
-                _ => "Unknown"
+                0 => false,
+                1 => true,
+                _ => null
             },
-
-            RecommendedValue = "Disabled",
-
-            Status = value switch
-            {
-                0 => PrivacyStatus.Recommended,
-                1 => PrivacyStatus.NotRecommended,
-                _ => PrivacyStatus.Unknown
-            }
-        };
+            recommendedValue: false
+        );
     }
 
     private PrivacySetting ScanClipboardHistory()
     {
-        bool? value = _windowsApiService.IsClipboardHistoryEnabled();
-
-        return new PrivacySetting
-        {
-            Id = "windows.clipboard_history",
-            Name = "Clipboard History",
-            Description = "Stores previously copied items for later use.",
-            Category = "Clipboard",
-
-            CurrentValue = value switch
-            {
-                true => "Enabled",
-                false => "Disabled",
-                null => "Unknown"
-            },
-
-            RecommendedValue = "Disabled",
-
-            Status = value switch
-            {
-                true => PrivacyStatus.NotRecommended,
-                false => PrivacyStatus.Recommended,
-                null => PrivacyStatus.Error
-            }
-        };
+        return CreateBooleanSetting(
+            id: "windows.clipboard_history",
+            name: "Clipboard History",
+            description: "Stores previously copied items for later use.",
+            category: "Clipboard",
+            currentValue: _windowsApiService.IsClipboardHistoryEnabled(),
+            recommendedValue: false,
+            unavailableStatus: PrivacyStatus.Error
+        );
     }
 
     private PrivacySetting ScanClipboardSync()
     {
-        bool? value = _windowsApiService.IsClipboardSyncEnabled();
+        return CreateBooleanSetting(
+            id: "windows.cloud_clipboard",
+            name: "Clipboard Cloud Sync",
+            description: "Synchronizes clipboard data across devices.",
+            category: "Clipboard",
+            currentValue: _windowsApiService.IsClipboardSyncEnabled(),
+            recommendedValue: false,
+            unavailableStatus: PrivacyStatus.Error
+        );
+    }
 
+    private static PrivacySetting CreateBooleanSetting(
+    string id,
+    string name,
+    string description,
+    string category,
+    bool? currentValue,
+    bool recommendedValue,
+    PrivacyStatus unavailableStatus = PrivacyStatus.Unknown)
+    {
         return new PrivacySetting
         {
-            Id = "windows.cloud_clipboard",
-            Name = "Clipboard Cloud Sync",
-            Description = "Synchronizes clipboard data across devices.",
-            Category = "Clipboard",
+            Id = id,
+            Name = name,
+            Description = description,
+            Category = category,
 
-            CurrentValue = value switch
+            CurrentValue = currentValue switch
             {
                 true => "Enabled",
                 false => "Disabled",
                 null => "Unknown"
             },
 
-            RecommendedValue = "Disabled",
+            RecommendedValue = recommendedValue
+                ? "Enabled"
+                : "Disabled",
 
-            Status = value switch
+            Status = currentValue switch
             {
-                true => PrivacyStatus.NotRecommended,
-                false => PrivacyStatus.Recommended,
-                null => PrivacyStatus.Error
+                null => unavailableStatus,
+                _ when currentValue == recommendedValue
+                    => PrivacyStatus.Recommended,
+                _ => PrivacyStatus.NotRecommended
             }
         };
     }
 }
+
