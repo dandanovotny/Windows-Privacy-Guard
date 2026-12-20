@@ -16,14 +16,24 @@ public class PrivacyScannerService
         var settings = new List<PrivacySetting>
         {
             ScanAdvertisingId(),
+
             ScanClipboardHistory(),
             ScanClipboardSync(),
+
             ScanCameraDeviceAccess(),
             ScanMicrophoneDeviceAccess(),
             ScanLocationServices(),
+
             ScanCameraAccess(),
             ScanMicrophoneAccess(),
-            ScanLocationAccess()
+            ScanLocationAccess(),
+
+            ScanOnlineSpeechRecognition(),
+
+            ScanDiagnosticData(),
+            ScanTailoredExperiences(),
+
+            ScanActivityFeedPolicy()
         };
 
         return settings;
@@ -254,6 +264,179 @@ public class PrivacyScannerService
                 => PrivacyStatus.Unknown,
 
             _ => PrivacyStatus.Error
+        };
+    }
+
+    private PrivacySetting ScanTailoredExperiences()
+    {
+        var result = _registryService.ReadDword(
+            Registry.CurrentUser,
+            @"Software\Microsoft\Windows\CurrentVersion\Privacy",
+            "TailoredExperiencesWithDiagnosticDataEnabled"
+        );
+
+        bool? value = result.IsSuccess
+            ? result.Value switch
+            {
+                0 => false,
+                1 => true,
+                _ => null
+            }
+            : null;
+
+        return CreateBooleanSetting(
+            id: "windows.tailored_experiences",
+            name: "Personalized Offers",
+            description: "Allows Microsoft to use diagnostic data to personalize offers and recommendations.",
+            category: "Diagnostics",
+            currentValue: value,
+            recommendedValue: false,
+            unavailableStatus: MapRegistryStatus(result.Status)
+        );
+    }
+
+    private PrivacySetting ScanDiagnosticData()
+    {
+        var result = _registryService.ReadDword(
+            Registry.LocalMachine,
+            @"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\DataCollection",
+            "AllowTelemetry"
+        );
+
+        int? value = result.IsSuccess
+            ? result.Value
+            : null;
+
+        return new PrivacySetting
+        {
+            Id = "windows.diagnostic_data",
+            Name = "Diagnostic Data (Configured)",
+            Description = "Configured level of diagnostic data collection by Windows.",
+            Category = "Diagnostics",
+
+            CurrentValue = value switch
+            {
+                0 => "Off (configured)",
+                1 => "Required",
+                2 => "Enhanced (legacy)",
+                3 => "Optional",
+                _ => "Unknown"
+            },
+
+            RecommendedValue = "Required",
+
+            Status = value switch
+            {
+                1 => PrivacyStatus.Recommended,
+                3 => PrivacyStatus.NotRecommended,
+                _ => MapRegistryStatus(result.Status)
+            }
+        };
+    }
+
+    private PrivacySetting ScanOnlineSpeechRecognition()
+    {
+        var policy = _registryService.ReadDword(
+            Registry.LocalMachine,
+            @"SOFTWARE\Policies\Microsoft\InputPersonalization",
+            "AllowInputPersonalization"
+        );
+
+        var preference = _registryService.ReadDword(
+            Registry.CurrentUser,
+            @"Software\Microsoft\Speech_OneCore\Settings\OnlineSpeechPrivacy",
+            "HasAccepted"
+        );
+
+        bool? value = null;
+        PrivacyStatus unavailableStatus = PrivacyStatus.Unknown;
+
+        if (policy.IsSuccess && policy.Value == 0)
+        {
+            value = false;
+        }
+        else if (!policy.IsSuccess &&
+                 MapRegistryStatus(policy.Status) == PrivacyStatus.Error)
+        {
+            unavailableStatus = PrivacyStatus.Error;
+        }
+        else if (policy.IsSuccess && policy.Value != 1)
+        {
+            unavailableStatus = PrivacyStatus.Unknown;
+        }
+        else if (preference.IsSuccess)
+        {
+            value = preference.Value switch
+            {
+                0 => false,
+                1 => true,
+                _ => null
+            };
+        }
+        else
+        {
+            unavailableStatus = MapRegistryStatus(preference.Status);
+        }
+
+        return CreateBooleanSetting(
+            id: "windows.online_speech_recognition",
+            name: "Online Speech Recognition",
+            description: "Allows Windows to use Microsoft's cloud-based speech recognition services.",
+            category: "Speech",
+            currentValue: value,
+            recommendedValue: false,
+            unavailableStatus: unavailableStatus
+        );
+    }
+
+    private PrivacySetting ScanActivityFeedPolicy()
+    {
+        var result = _registryService.ReadDword(
+            Registry.LocalMachine,
+            @"SOFTWARE\Policies\Microsoft\Windows\System",
+            "EnableActivityFeed"
+        );
+
+        string currentValue;
+        PrivacyStatus status;
+
+        if (result.IsSuccess)
+        {
+            currentValue = result.Value switch
+            {
+                0 => "Disabled by policy",
+                1 => "Enabled by policy",
+                _ => "Unknown"
+            };
+
+            status = result.Value switch
+            {
+                0 => PrivacyStatus.Recommended,
+                1 => PrivacyStatus.NotRecommended,
+                _ => PrivacyStatus.Unknown
+            };
+        }
+        else if (result.Status == RegistryReadStatus.KeyNotFound ||
+                 result.Status == RegistryReadStatus.ValueNotFound)
+        {
+            currentValue = "Not configured";
+            status = PrivacyStatus.Unknown;
+        }
+        else
+        {
+            currentValue = "Unknown";
+            status = PrivacyStatus.Error;
+        }
+
+        return new PrivacySetting
+        {
+            Id = "windows.activity_feed_policy",
+            Name = "Activity Feed Policy",
+            Description = "Controls the Windows Activity Feed through system policy.",
+            Category = "Activity History",
+            CurrentValue = currentValue,
+            RecommendedValue = "Disabled by policy",
+            Status = status
         };
     }
 }
