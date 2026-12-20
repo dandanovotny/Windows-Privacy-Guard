@@ -39,6 +39,12 @@
                     Padding="15,8"
                     Click="Refresh_Click"/>
 
+            <Button Content="Test registry"
+                Width="120"
+                Height="32"
+                Margin="0,0,10,0"
+                Click="TestRegistry_Click"/>
+            
             <CheckBox x:Name="ShowIgnoredCheckBox"
                 Content="Show ignored changes"
                 Foreground="White"

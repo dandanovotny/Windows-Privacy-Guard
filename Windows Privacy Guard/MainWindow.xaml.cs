@@ -19,6 +19,7 @@ namespace PrivacyGuardian;
 public partial class MainWindow : Window
 {
     private readonly ChangeHistoryService _historyService = new();
+    private readonly PrivacyScannerService _scannerService = new();
     public MainWindow()
     {
         InitializeComponent();
@@ -95,5 +96,27 @@ public partial class MainWindow : Window
     private void ShowIgnoredCheckBox_Click(object sender, RoutedEventArgs e)
     {
         LoadChanges();
+    }
+
+    private void TestRegistry_Click(object sender, RoutedEventArgs e)
+    {
+        var settings = _scannerService.ScanAll();
+
+        string results = string.Empty;
+
+        foreach (var setting in settings)
+        {
+            results += $"Name: {setting.Name}\n";
+            results += $"Category: {setting.Category}\n";
+            results += $"Current: {setting.CurrentValue}\n";
+            results += $"Recommended: {setting.RecommendedValue}\n";
+            results += $"Status: {setting.Status}\n\n";
+        }
+
+        MessageBox.Show(
+            results,
+            "Windows Privacy Guardian - Scan Results",
+            MessageBoxButton.OK,
+            MessageBoxImage.Information);
     }
 }
