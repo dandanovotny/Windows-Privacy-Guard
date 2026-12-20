@@ -16,7 +16,6 @@
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <!-- Hlavička -->
         <StackPanel Grid.Row="0" Margin="0,0,0,20">
             <TextBlock Text="Windows Privacy Guardian"
                        FontSize="26"
@@ -27,7 +26,6 @@
                        FontSize="14"/>
         </StackPanel>
 
-        <!-- Ovládací tlačítka -->
         <StackPanel Grid.Row="1"
                     Orientation="Horizontal"
                     Margin="0,0,0,15">
@@ -40,9 +38,19 @@
             <Button Content="Refresh"
                     Padding="15,8"
                     Click="Refresh_Click"/>
+
+            <CheckBox x:Name="ShowIgnoredCheckBox"
+                Content="Show ignored changes"
+                Foreground="White"
+                FontSize="13"
+                VerticalAlignment="Center"
+                Margin="20,0,0,0"
+                IsChecked="True"
+                Click="ShowIgnoredCheckBox_Click"
+                Cursor="Hand"/>
+
         </StackPanel>
 
-        <!-- Historie změn -->
         <DataGrid x:Name="ChangesGrid"
                   Grid.Row="2"
                   AutoGenerateColumns="False"

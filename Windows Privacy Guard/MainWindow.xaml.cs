@@ -27,7 +27,16 @@ public partial class MainWindow : Window
 
     private void LoadChanges()
     {
-        ChangesGrid.ItemsSource = _historyService.GetAllChanges();
+        var changes = _historyService.GetAllChanges();
+
+        if (ShowIgnoredCheckBox.IsChecked != true)
+        {
+            changes = changes
+                .Where(change => !change.IsIgnored)
+                .ToList();
+        }
+
+        ChangesGrid.ItemsSource = changes;
     }
 
     private void AddTestChange_Click(object sender, RoutedEventArgs e)
@@ -80,6 +89,11 @@ public partial class MainWindow : Window
                 MessageBoxImage.Warning);
         }
 
+        LoadChanges();
+    }
+
+    private void ShowIgnoredCheckBox_Click(object sender, RoutedEventArgs e)
+    {
         LoadChanges();
     }
 }
