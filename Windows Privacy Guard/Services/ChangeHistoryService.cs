@@ -1,8 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
-using Microsoft.EntityFrameworkCore;
-using PrivacyGuardian.Data;
+﻿using PrivacyGuardian.Data;
 using PrivacyGuardian.Models;
 
 namespace PrivacyGuardian.Services;

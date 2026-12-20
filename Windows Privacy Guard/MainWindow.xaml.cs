@@ -51,4 +51,35 @@ public partial class MainWindow : Window
     {
         LoadChanges();
     }
+
+    private void ToggleIgnore_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button)
+            return;
+
+        if (button.DataContext is not ChangeRecord record)
+            return;
+
+        bool success;
+
+        if (record.IsIgnored)
+        {
+            success = _historyService.UnignoreChange(record.Id);
+        }
+        else
+        {
+            success = _historyService.IgnoreChange(record.Id);
+        }
+
+        if (!success)
+        {
+            MessageBox.Show(
+                "The selected change could not be found.",
+                "Privacy Guardian",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
+
+        LoadChanges();
+    }
 }
