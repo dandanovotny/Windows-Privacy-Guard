@@ -1,13 +1,8 @@
-﻿using System.Text;
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Data;
-using System.Windows.Documents;
-using System.Windows.Input;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
-using System.Windows.Navigation;
-using System.Windows.Shapes;
 using PrivacyGuardian.Models;
 using PrivacyGuardian.Services;
 
@@ -20,11 +15,70 @@ public partial class MainWindow : Window
 {
     private readonly ChangeHistoryService _historyService = new();
     private readonly PrivacyScannerService _scannerService = new();
+
     public MainWindow()
     {
         InitializeComponent();
+
         LoadChanges();
     }
+
+    // ==============================
+    // PRIVACY SCANNER
+    // ==============================
+
+    private void RunScan_Click(object sender, RoutedEventArgs e)
+    {
+        var settings = _scannerService.ScanAll();
+
+        ScannerGrid.ItemsSource = settings;
+
+        UpdateScanSummary(settings);
+
+        LastScanText.Text =
+            $"Last scan: {DateTime.Now:dd.MM.yyyy HH:mm:ss}";
+    }
+
+    private void UpdateScanSummary(List<PrivacySetting> settings)
+    {
+        int total = settings.Count;
+
+        int recommended = settings.Count(
+            setting => setting.Status == PrivacyStatus.Recommended);
+
+        int notRecommended = settings.Count(
+            setting => setting.Status == PrivacyStatus.NotRecommended);
+
+        int unknown = settings.Count(
+            setting => setting.Status == PrivacyStatus.Unknown);
+
+        int errors = settings.Count(
+            setting => setting.Status == PrivacyStatus.Error);
+
+        int notSupported = settings.Count(
+            setting => setting.Status == PrivacyStatus.NotSupported);
+
+        TotalSettingsText.Text = $"Total: {total}";
+
+        RecommendedText.Text =
+            $"Recommended: {recommended}";
+
+        NotRecommendedText.Text =
+            $"Not Recommended: {notRecommended}";
+
+        UnknownText.Text =
+            $"Unknown: {unknown}";
+
+        ErrorsText.Text =
+            $"Errors: {errors}";
+
+        NotSupportedText.Text =
+            $"Not Supported: {notSupported}";
+    }
+
+    // ==============================
+    // CHANGE HISTORY
+    // ==============================
 
     private void LoadChanges()
     {
@@ -93,30 +147,10 @@ public partial class MainWindow : Window
         LoadChanges();
     }
 
-    private void ShowIgnoredCheckBox_Click(object sender, RoutedEventArgs e)
+    private void ShowIgnoredCheckBox_Click(
+        object sender,
+        RoutedEventArgs e)
     {
         LoadChanges();
-    }
-
-    private void TestRegistry_Click(object sender, RoutedEventArgs e)
-    {
-        var settings = _scannerService.ScanAll();
-
-        string results = string.Empty;
-
-        foreach (var setting in settings)
-        {
-            results += $"Name: {setting.Name}\n";
-            results += $"Category: {setting.Category}\n";
-            results += $"Current: {setting.CurrentValue}\n";
-            results += $"Recommended: {setting.RecommendedValue}\n";
-            results += $"Status: {setting.Status}\n\n";
-        }
-
-        MessageBox.Show(
-            results,
-            "Windows Privacy Guardian - Scan Results",
-            MessageBoxButton.OK,
-            MessageBoxImage.Information);
     }
 }
