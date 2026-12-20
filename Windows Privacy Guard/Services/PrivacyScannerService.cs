@@ -17,7 +17,10 @@ public class PrivacyScannerService
         {
             ScanAdvertisingId(),
             ScanClipboardHistory(),
-            ScanClipboardSync()
+            ScanClipboardSync(),
+            ScanCameraAccess(),
+            ScanMicrophoneAccess(),
+            ScanLocationAccess()
         };
 
         return settings;
@@ -108,5 +111,56 @@ public class PrivacyScannerService
             }
         };
     }
-}
 
+    private bool? ReadCapabilityPermission(string capability)
+    {
+        string? value = _registryService.ReadString(
+            Registry.CurrentUser,
+            $@"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\{capability}",
+            "Value"
+        );
+
+        return value switch
+        {
+            "Allow" => true,
+            "Deny" => false,
+            _ => null
+        };
+    }
+
+    private PrivacySetting ScanCameraAccess()
+    {
+        return CreateBooleanSetting(
+            id: "windows.camera_access",
+            name: "Camera App Access",
+            description: "Allows apps to access the camera for the current user.",
+            category: "App Permissions",
+            currentValue: ReadCapabilityPermission("webcam"),
+            recommendedValue: false
+        );
+    }
+
+    private PrivacySetting ScanMicrophoneAccess()
+    {
+        return CreateBooleanSetting(
+            id: "windows.microphone_access",
+            name: "Microphone App Access",
+            description: "Allows apps to access the microphone for the current user.",
+            category: "App Permissions",
+            currentValue: ReadCapabilityPermission("microphone"),
+            recommendedValue: false
+        );
+    }
+
+    private PrivacySetting ScanLocationAccess()
+    {
+        return CreateBooleanSetting(
+            id: "windows.location_access",
+            name: "Location App Access",
+            description: "Allows apps to access location information for the current user.",
+            category: "App Permissions",
+            currentValue: ReadCapabilityPermission("location"),
+            recommendedValue: false
+        );
+    }
+}
