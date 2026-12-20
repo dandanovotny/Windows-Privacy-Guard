@@ -30,7 +30,6 @@ public partial class MainWindow : Window
         ChangesGrid.ItemsSource = _historyService.GetAllChanges();
     }
 
-    // Přidání testovací změny
     private void AddTestChange_Click(object sender, RoutedEventArgs e)
     {
         var change = new ChangeRecord
@@ -48,7 +47,6 @@ public partial class MainWindow : Window
         LoadChanges();
     }
 
-    // Obnovení tabulky
     private void Refresh_Click(object sender, RoutedEventArgs e)
     {
         LoadChanges();

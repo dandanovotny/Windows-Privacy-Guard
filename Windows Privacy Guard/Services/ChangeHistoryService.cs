@@ -9,7 +9,6 @@ namespace PrivacyGuardian.Services;
 
 public class ChangeHistoryService
 {
-    // Přidání nové změny
     public void AddChange(ChangeRecord record)
     {
         using var db = new PrivacyDbContext();
@@ -20,7 +19,6 @@ public class ChangeHistoryService
         db.SaveChanges();
     }
 
-    // Načtení celé historie
     public List<ChangeRecord> GetAllChanges()
     {
         using var db = new PrivacyDbContext();
@@ -30,7 +28,6 @@ public class ChangeHistoryService
             .ToList();
     }
 
-    // Ignorování změny
     public bool IgnoreChange(int id)
     {
         using var db = new PrivacyDbContext();
@@ -46,7 +43,6 @@ public class ChangeHistoryService
         return true;
     }
 
-    // Zrušení ignorování
     public bool UnignoreChange(int id)
     {
         using var db = new PrivacyDbContext();
