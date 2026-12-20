@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Text;
 using Microsoft.Win32;
 using PrivacyGuardian.Models;
+using System.Diagnostics;
 
 namespace PrivacyGuardian.Services;
 
@@ -14,29 +15,137 @@ public class PrivacyScannerService
     public List<PrivacySetting> ScanAll()
     {
         var settings = new List<PrivacySetting>
-        {
-            ScanAdvertisingId(),
+    {
+        // Advertising
+        ExecuteScan(
+            ScanAdvertisingId,
+            "windows.advertising_id",
+            "Advertising ID",
+            "Advertising"
+        ),
 
-            ScanClipboardHistory(),
-            ScanClipboardSync(),
+        // Clipboard
+        ExecuteScan(
+            ScanClipboardHistory,
+            "windows.clipboard_history",
+            "Clipboard History",
+            "Clipboard"
+        ),
 
-            ScanCameraDeviceAccess(),
-            ScanMicrophoneDeviceAccess(),
-            ScanLocationServices(),
+        ExecuteScan(
+            ScanClipboardSync,
+            "windows.cloud_clipboard",
+            "Clipboard Cloud Sync",
+            "Clipboard"
+        ),
 
-            ScanCameraAccess(),
-            ScanMicrophoneAccess(),
-            ScanLocationAccess(),
+        // Device permissions
+        ExecuteScan(
+            ScanCameraDeviceAccess,
+            "windows.camera_device_access",
+            "Camera Device Access",
+            "Device Permissions"
+        ),
 
-            ScanOnlineSpeechRecognition(),
+        ExecuteScan(
+            ScanMicrophoneDeviceAccess,
+            "windows.microphone_device_access",
+            "Microphone Device Access",
+            "Device Permissions"
+        ),
 
-            ScanDiagnosticData(),
-            ScanTailoredExperiences(),
+        ExecuteScan(
+            ScanLocationServices,
+            "windows.location_services",
+            "Location Services",
+            "Device Permissions"
+        ),
 
-            ScanActivityFeedPolicy()
-        };
+        // App permissions
+        ExecuteScan(
+            ScanCameraAccess,
+            "windows.camera_access",
+            "Camera App Access",
+            "App Permissions"
+        ),
+
+        ExecuteScan(
+            ScanMicrophoneAccess,
+            "windows.microphone_access",
+            "Microphone App Access",
+            "App Permissions"
+        ),
+
+        ExecuteScan(
+            ScanLocationAccess,
+            "windows.location_access",
+            "Location App Access",
+            "App Permissions"
+        ),
+
+        // Speech
+        ExecuteScan(
+            ScanOnlineSpeechRecognition,
+            "windows.online_speech_recognition",
+            "Online Speech Recognition",
+            "Speech"
+        ),
+
+        // Diagnostics
+        ExecuteScan(
+            ScanDiagnosticData,
+            "windows.diagnostic_data",
+            "Diagnostic Data (Configured)",
+            "Diagnostics"
+        ),
+
+        ExecuteScan(
+            ScanAdvertisingId,
+            "windows.advertising_id",
+            "Advertising ID",
+            "Advertising"
+        ),
+
+        // Activity history
+        ExecuteScan(
+            ScanActivityFeedPolicy,
+            "windows.activity_feed_policy",
+            "Activity Feed Policy",
+            "Activity History"
+        )
+    };
 
         return settings;
+    }
+
+    private static PrivacySetting ExecuteScan(
+    Func<PrivacySetting> scanMethod,
+    string id,
+    string name,
+    string category)
+    {
+        try
+        {
+            return scanMethod();
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            Debug.WriteLine(
+                $"[Privacy Scanner] Failed to scan {id}: " +
+                $"{ex.GetType().Name}: {ex.Message}"
+            );
+
+            return new PrivacySetting
+            {
+                Id = id,
+                Name = name,
+                Category = category,
+                Description = "An unexpected error occurred while checking this setting.",
+                CurrentValue = "Unavailable",
+                RecommendedValue = "Unknown",
+                Status = PrivacyStatus.Error
+            };
+        }
     }
 
     private PrivacySetting ScanAdvertisingId()
