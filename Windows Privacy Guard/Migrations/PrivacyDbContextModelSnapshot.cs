@@ -52,6 +52,23 @@ namespace PrivacyGuardian.Migrations
 
                     b.ToTable("Changes");
                 });
+
+            modelBuilder.Entity("PrivacyGuardian.Models.SettingBaseline", b =>
+                {
+                    b.Property<string>("SettingId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("LastCheckedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LastKnownValue")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("SettingId");
+
+                    b.ToTable("Baselines");
+                });
 #pragma warning restore 612, 618
         }
     }

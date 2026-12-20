@@ -10,6 +10,7 @@ namespace PrivacyGuardian.Data;
 public class PrivacyDbContext : DbContext
 {
     public DbSet<ChangeRecord> Changes => Set<ChangeRecord>();
+    public DbSet<SettingBaseline> Baselines => Set<SettingBaseline>();
 
     protected override void OnConfiguring(
         DbContextOptionsBuilder optionsBuilder)
@@ -23,7 +24,6 @@ public class PrivacyDbContext : DbContext
         Directory.CreateDirectory(
             Path.GetDirectoryName(databasePath)!);
 
-        optionsBuilder.UseSqlite(
-            $"Data Source={databasePath}");
+        optionsBuilder.UseSqlite($"Data Source={databasePath}");
     }
 }
