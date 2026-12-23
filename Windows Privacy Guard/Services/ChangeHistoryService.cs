@@ -1,16 +1,27 @@
 ﻿using PrivacyGuardian.Data;
 using PrivacyGuardian.Models;
+using Microsoft.EntityFrameworkCore;
 
 namespace PrivacyGuardian.Services;
 
 public class ChangeHistoryService
 {
-    public List<ChangeRecord> GetAllChanges()
+    public List<ChangeRecord> GetChanges(bool showIgnored = true)
     {
         using var db = new PrivacyDbContext();
 
-        return db.Changes
-            .OrderByDescending(r => r.DetectedAt)
+        var query = db.Changes
+            .AsNoTracking();
+
+        // Apply filtering at the database level
+        if (!showIgnored)
+        {
+            query = query.Where(change => !change.IsIgnored);
+        }
+
+        return query
+            .OrderByDescending(change => change.DetectedAt)
+            .ThenByDescending(change => change.Id)
             .ToList();
     }
 

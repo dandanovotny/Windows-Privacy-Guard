@@ -26,6 +26,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
 
+        LoadLastScanTime();
         LoadChanges();
     }
 
@@ -101,6 +102,30 @@ public partial class MainWindow : Window
         LoadChanges();
     }
 
+    private void LoadLastScanTime()
+    {
+        try
+        {
+            DateTime? lastScan =
+                _changeDetectionService.GetLastScanTime();
+
+            LastScanText.Text = lastScan.HasValue
+                ? $"Last scan: {lastScan.Value:dd.MM.yyyy HH:mm:ss}"
+                : "Last scan: Never";
+        }
+        catch (Exception ex) when (
+            ex is SqliteException
+            or IOException
+            or UnauthorizedAccessException)
+        {
+            Debug.WriteLine(
+                $"[Privacy Scanner] Failed to load last scan time: " +
+                $"{ex.GetType().Name}");
+
+            LastScanText.Text = "Last scan: Unavailable";
+        }
+    }
+
     private void UpdateScanSummary(List<PrivacySetting> settings)
     {
         int total = settings.Count;
@@ -146,16 +171,11 @@ public partial class MainWindow : Window
     {
         try
         {
-            var changes = _historyService.GetAllChanges();
+            bool showIgnored =
+                ShowIgnoredCheckBox.IsChecked == true;
 
-            if (ShowIgnoredCheckBox.IsChecked != true)
-            {
-                changes = changes
-                    .Where(change => !change.IsIgnored)
-                    .ToList();
-            }
-
-            ChangesGrid.ItemsSource = changes;
+            ChangesGrid.ItemsSource =
+                _historyService.GetChanges(showIgnored);
         }
         catch (Exception ex) when (
             ex is SqliteException

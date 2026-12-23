@@ -73,6 +73,15 @@ public class ChangeDetectionService
 
         return detectedChanges;
     }
+
+    public DateTime? GetLastScanTime()
+    {
+        using var db = new PrivacyDbContext();
+
+        return db.Baselines
+            .Max(baseline => (DateTime?)baseline.LastCheckedAt);
+    }
+
     private static bool IsValidForDetection(PrivacySetting setting)
     {
         return !string.IsNullOrWhiteSpace(setting.Id)
