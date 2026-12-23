@@ -398,12 +398,6 @@
                                 Orientation="Horizontal"
                                 Margin="0,0,0,15">
 
-                        <Button Content="Add test change"
-                                Padding="15,8"
-                                Margin="0,0,10,0"
-                                Cursor="Hand"
-                                Click="AddTestChange_Click"/>
-
                         <Button Content="Refresh"
                                 Padding="15,8"
                                 Cursor="Hand"

@@ -34,7 +34,6 @@ public partial class MainWindow : Window
     {
         var settings = _scannerService.ScanAll();
 
-        // Display scan results
         ScannerGrid.ItemsSource = settings;
 
         UpdateScanSummary(settings);
@@ -123,23 +122,6 @@ public partial class MainWindow : Window
         ChangesGrid.ItemsSource = changes;
     }
 
-    private void AddTestChange_Click(object sender, RoutedEventArgs e)
-    {
-        var change = new ChangeRecord
-        {
-            SettingName = "Windows Telemetry",
-            PreviousValue = "Disabled",
-            CurrentValue = "Enabled",
-            Description = "Test change detected.",
-            IsIgnored = false,
-            WasAutomaticallyFixed = false
-        };
-
-        _historyService.AddChange(change);
-
-        LoadChanges();
-    }
-
     private void Refresh_Click(object sender, RoutedEventArgs e)
     {
         LoadChanges();
@@ -183,9 +165,13 @@ public partial class MainWindow : Window
         LoadChanges();
     }
 
+    // ==============================
+    // WINDOWS SETTINGS NAVIGATION
+    // ==============================
+
     private void OpenSettings_Click(
-    object sender,
-    RoutedEventArgs e)
+        object sender,
+        RoutedEventArgs e)
     {
         if (sender is not Button button)
             return;
@@ -198,7 +184,6 @@ public partial class MainWindow : Window
         if (string.IsNullOrWhiteSpace(uri))
             return;
 
-        // Only allow Windows Settings URIs
         if (!uri.StartsWith(
             "ms-settings:",
             StringComparison.OrdinalIgnoreCase))

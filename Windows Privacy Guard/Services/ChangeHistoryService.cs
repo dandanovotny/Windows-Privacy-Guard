@@ -5,16 +5,6 @@ namespace PrivacyGuardian.Services;
 
 public class ChangeHistoryService
 {
-    public void AddChange(ChangeRecord record)
-    {
-        using var db = new PrivacyDbContext();
-
-        record.DetectedAt = DateTime.Now;
-
-        db.Changes.Add(record);
-        db.SaveChanges();
-    }
-
     public List<ChangeRecord> GetAllChanges()
     {
         using var db = new PrivacyDbContext();
