@@ -7,6 +7,9 @@ using PrivacyGuardian.Models;
 using PrivacyGuardian.Services;
 using System.Diagnostics;
 using System.ComponentModel;
+using Microsoft.Data.Sqlite;
+using System.IO;
+using Microsoft.EntityFrameworkCore;
 
 namespace PrivacyGuardian;
 
@@ -32,7 +35,32 @@ public partial class MainWindow : Window
 
     private void RunScan_Click(object sender, RoutedEventArgs e)
     {
-        var settings = _scannerService.ScanAll();
+        List<PrivacySetting> settings;
+
+        try
+        {
+            settings = _scannerService.ScanAll();
+        }
+        catch (Exception ex) when (
+            ex is UnauthorizedAccessException
+            or IOException
+            or System.Security.SecurityException
+            or System.Runtime.InteropServices.COMException)
+        {
+            Debug.WriteLine(
+                $"[Privacy Scanner] Scan failed: " +
+                $"{ex.GetType().Name}");
+
+            MessageBox.Show(
+                "Unable to complete the privacy scan. " +
+                "Previously displayed results may be outdated. " +
+                "Please try again.",
+                "Privacy Scan Error",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+
+            return;
+        }
 
         ScannerGrid.ItemsSource = settings;
 
@@ -49,10 +77,16 @@ public partial class MainWindow : Window
             Debug.WriteLine(
                 $"[Change Detection] Detected changes: {detectedChanges}");
         }
-        catch (Exception ex)
+        catch (Exception ex) when (
+            ex is DbUpdateException
+            or SqliteException
+            or IOException
+            or UnauthorizedAccessException
+            or InvalidOperationException)
         {
             Debug.WriteLine(
-                $"[Change Detection] Failed: {ex}");
+                $"[Change Detection] Failed: " +
+                $"{ex.GetType().Name}");
 
             MessageBox.Show(
                 "The privacy scan completed successfully, but changes " +
@@ -110,16 +144,36 @@ public partial class MainWindow : Window
 
     private void LoadChanges()
     {
-        var changes = _historyService.GetAllChanges();
-
-        if (ShowIgnoredCheckBox.IsChecked != true)
+        try
         {
-            changes = changes
-                .Where(change => !change.IsIgnored)
-                .ToList();
-        }
+            var changes = _historyService.GetAllChanges();
 
-        ChangesGrid.ItemsSource = changes;
+            if (ShowIgnoredCheckBox.IsChecked != true)
+            {
+                changes = changes
+                    .Where(change => !change.IsIgnored)
+                    .ToList();
+            }
+
+            ChangesGrid.ItemsSource = changes;
+        }
+        catch (Exception ex) when (
+            ex is SqliteException
+            or IOException
+            or UnauthorizedAccessException)
+        {
+            Debug.WriteLine(
+                $"[Change History] Failed to load changes: " +
+                $"{ex.GetType().Name}");
+
+            MessageBox.Show(
+                "Unable to load change history. " +
+                "Previously displayed records may be outdated. " +
+                "Please try again.",
+                "Change History Error",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
     }
 
     private void Refresh_Click(object sender, RoutedEventArgs e)
@@ -135,24 +189,46 @@ public partial class MainWindow : Window
         if (button.DataContext is not ChangeRecord record)
             return;
 
-        bool success;
+        try
+        {
+            bool success;
 
-        if (record.IsIgnored)
-        {
-            success = _historyService.UnignoreChange(record.Id);
-        }
-        else
-        {
-            success = _historyService.IgnoreChange(record.Id);
-        }
+            if (record.IsIgnored)
+            {
+                success = _historyService.UnignoreChange(record.Id);
+            }
+            else
+            {
+                success = _historyService.IgnoreChange(record.Id);
+            }
 
-        if (!success)
+            if (!success)
+            {
+                MessageBox.Show(
+                    "The selected change could not be found.",
+                    "Privacy Guardian",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+            }
+        }
+        catch (Exception ex) when (
+            ex is DbUpdateException
+            or SqliteException
+            or IOException
+            or UnauthorizedAccessException)
         {
+            Debug.WriteLine(
+                $"[Change History] Failed to update ignore status: " +
+                $"{ex.GetType().Name}");
+
             MessageBox.Show(
-                "The selected change could not be found.",
-                "Privacy Guardian",
+                "Unable to update the ignore status of the selected change. " +
+                "Please try again.",
+                "Change History Error",
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
+
+            return;
         }
 
         LoadChanges();
