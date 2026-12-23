@@ -17,6 +17,7 @@ public partial class MainWindow : Window
 {
     private readonly ChangeHistoryService _historyService = new();
     private readonly PrivacyScannerService _scannerService = new();
+    private readonly ChangeDetectionService _changeDetectionService = new();
 
     public MainWindow()
     {
@@ -33,12 +34,38 @@ public partial class MainWindow : Window
     {
         var settings = _scannerService.ScanAll();
 
+        // Display scan results
         ScannerGrid.ItemsSource = settings;
 
         UpdateScanSummary(settings);
 
         LastScanText.Text =
             $"Last scan: {DateTime.Now:dd.MM.yyyy HH:mm:ss}";
+
+        try
+        {
+            int detectedChanges =
+                _changeDetectionService.DetectChanges(settings);
+
+            Debug.WriteLine(
+                $"[Change Detection] Detected changes: {detectedChanges}");
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine(
+                $"[Change Detection] Failed: {ex}");
+
+            MessageBox.Show(
+                "The privacy scan completed successfully, but changes " +
+                "could not be processed or saved.",
+                "Change Detection Error",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+
+            return;
+        }
+
+        LoadChanges();
     }
 
     private void UpdateScanSummary(List<PrivacySetting> settings)
