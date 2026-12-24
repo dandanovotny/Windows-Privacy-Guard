@@ -63,6 +63,22 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (settings.Count == 0)
+        {
+            Debug.WriteLine(
+                "[Privacy Scanner] Scan returned no results.");
+
+            MessageBox.Show(
+                "The privacy scan returned no results.\n\n" +
+                "Previously displayed results may be outdated. " +
+                "Please try again.",
+                "Privacy Scan Error",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+
+            return;
+        }
+
         ScannerGrid.ItemsSource = settings;
 
         UpdateScanSummary(settings);
@@ -266,8 +282,8 @@ public partial class MainWindow : Window
     // ==============================
 
     private void OpenSettings_Click(
-        object sender,
-        RoutedEventArgs e)
+    object sender,
+    RoutedEventArgs e)
     {
         if (sender is not Button button)
             return;
@@ -295,33 +311,19 @@ public partial class MainWindow : Window
                 UseShellExecute = true
             });
         }
-        catch (Win32Exception ex)
+        catch (Exception ex) when (
+            ex is Win32Exception
+            or InvalidOperationException)
         {
             Debug.WriteLine(
                 $"[Settings Navigation] Failed to open {setting.Id}: " +
-                $"{ex.GetType().Name}"
-            );
+                $"{ex.GetType().Name}");
 
             MessageBox.Show(
                 "Unable to open Windows Settings.",
                 "Privacy Guardian",
                 MessageBoxButton.OK,
-                MessageBoxImage.Warning
-            );
-        }
-        catch (InvalidOperationException ex)
-        {
-            Debug.WriteLine(
-                $"[Settings Navigation] Failed to open {setting.Id}: " +
-                $"{ex.GetType().Name}"
-            );
-
-            MessageBox.Show(
-                "Unable to open Windows Settings.",
-                "Privacy Guardian",
-                MessageBoxButton.OK,
-                MessageBoxImage.Warning
-            );
+                MessageBoxImage.Warning);
         }
     }
 }

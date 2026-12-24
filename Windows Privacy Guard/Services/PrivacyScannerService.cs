@@ -117,6 +117,8 @@ public class PrivacyScannerService
 
         foreach (var setting in settings)
         {
+            ValidateScanResult(setting);
+
             setting.SettingsUri = GetSettingsUri(setting.Id);
         }
 
@@ -151,6 +153,23 @@ public class PrivacyScannerService
                 Status = PrivacyStatus.Error
             };
         }
+    }
+
+    private static void ValidateScanResult(PrivacySetting setting)
+    {
+        if (!string.IsNullOrWhiteSpace(setting.Id)
+            && !string.IsNullOrWhiteSpace(setting.CurrentValue))
+        {
+            return;
+        }
+
+        Debug.WriteLine(
+            "[Privacy Scanner] Invalid scan result detected.");
+
+        setting.Status = PrivacyStatus.Error;
+        setting.CurrentValue = "Unavailable";
+        setting.Description =
+            "The scanner returned invalid or incomplete data.";
     }
 
     private static string? GetSettingsUri(string id)

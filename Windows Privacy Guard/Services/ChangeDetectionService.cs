@@ -25,16 +25,17 @@ public class ChangeDetectionService
 
         foreach (var setting in settings)
         {
-            if (!IsValidForDetection(setting))
-            {
+            if (string.IsNullOrWhiteSpace(setting.Id))
                 continue;
-            }
 
             if (!processedIds.Add(setting.Id))
             {
                 throw new InvalidOperationException(
                     $"Duplicate setting ID detected: {setting.Id}");
             }
+
+            if (!IsValidForDetection(setting))
+                continue;
 
             if (!baselines.TryGetValue(setting.Id, out var baseline))
             {
