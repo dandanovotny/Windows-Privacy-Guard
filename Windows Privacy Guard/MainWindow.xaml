@@ -398,7 +398,8 @@
                                 Orientation="Horizontal"
                                 Margin="0,0,0,15">
 
-                        <Button Content="Refresh"
+                        <Button x:Name="RefreshButton"
+                                Content="Refresh"
                                 Padding="15,8"
                                 Cursor="Hand"
                                 Click="Refresh_Click"/>
@@ -477,6 +478,9 @@
                                     <DataTemplate>
 
                                         <Button Click="ToggleIgnore_Click"
+                                                IsEnabled="{Binding IsDatabaseAvailable,
+                                                            RelativeSource={RelativeSource
+                                                            AncestorType={x:Type Window}}}"
                                                 Padding="8,4"
                                                 Margin="4"
                                                 Cursor="Hand">

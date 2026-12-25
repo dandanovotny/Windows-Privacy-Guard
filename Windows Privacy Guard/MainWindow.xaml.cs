@@ -10,6 +10,7 @@ using System.ComponentModel;
 using Microsoft.Data.Sqlite;
 using System.IO;
 using Microsoft.EntityFrameworkCore;
+using System.Threading.Tasks;
 
 namespace PrivacyGuardian;
 
@@ -22,108 +23,202 @@ public partial class MainWindow : Window
     private readonly PrivacyScannerService _scannerService = new();
     private readonly ChangeDetectionService _changeDetectionService = new();
 
+    private bool _closeRequested;
+
+    // ==============================
+    // DATABASE OPERATION STATE
+    // ==============================
+
+    public static readonly DependencyProperty
+        IsDatabaseAvailableProperty =
+            DependencyProperty.Register(
+                nameof(IsDatabaseAvailable),
+                typeof(bool),
+                typeof(MainWindow),
+                new PropertyMetadata(true));
+
+    public bool IsDatabaseAvailable
+    {
+        get => (bool)GetValue(IsDatabaseAvailableProperty);
+
+        private set =>
+            SetValue(IsDatabaseAvailableProperty, value);
+    }
+
     public MainWindow()
     {
         InitializeComponent();
 
-        LoadLastScanTime();
-        LoadChanges();
+        Loaded += MainWindow_Loaded;
+        Closing += MainWindow_Closing;
+    }
+
+    private async void MainWindow_Loaded(
+    object sender,
+    RoutedEventArgs e)
+    {
+        Loaded -= MainWindow_Loaded;
+
+        SetDatabaseBusy(true);
+
+        try
+        {
+            await LoadLastScanTimeAsync();
+
+            await LoadChangesAsync();
+        }
+        finally
+        {
+            SetDatabaseBusy(false);
+        }
+    }
+
+    private void MainWindow_Closing(
+    object? sender,
+    CancelEventArgs e)
+    {
+        if (IsDatabaseAvailable)
+            return;
+
+        e.Cancel = true;
+
+        if (_closeRequested)
+            return;
+
+        _closeRequested = true;
+
+        Title = "Windows Privacy Guardian - Closing...";
+
+        Debug.WriteLine(
+            "[Shutdown] Waiting for database operation to complete.");
+    }
+
+    private void SetDatabaseBusy(bool isBusy)
+    {
+        IsDatabaseAvailable = !isBusy;
+
+        RunScanButton.IsEnabled = !isBusy;
+        RefreshButton.IsEnabled = !isBusy;
+        ShowIgnoredCheckBox.IsEnabled = !isBusy;
+
+        if (!isBusy && _closeRequested)
+        {
+            Debug.WriteLine(
+                "[Shutdown] Database operation completed. Closing application.");
+
+            Close();
+        }
     }
 
     // ==============================
     // PRIVACY SCANNER
     // ==============================
 
-    private void RunScan_Click(object sender, RoutedEventArgs e)
+    private async void RunScan_Click(
+    object sender,
+    RoutedEventArgs e)
     {
-        List<PrivacySetting> settings;
+        if (!IsDatabaseAvailable)
+            return;
+
+        SetDatabaseBusy(true);
 
         try
         {
-            settings = _scannerService.ScanAll();
+            List<PrivacySetting> settings;
+
+            try
+            {
+                settings = _scannerService.ScanAll();
+            }
+            catch (Exception ex) when (
+                ex is UnauthorizedAccessException
+                or IOException
+                or System.Security.SecurityException
+                or System.Runtime.InteropServices.COMException)
+            {
+                Debug.WriteLine(
+                    $"[Privacy Scanner] Scan failed: " +
+                    $"{ex.GetType().Name}");
+
+                MessageBox.Show(
+                    "Unable to complete the privacy scan. " +
+                    "Previously displayed results may be outdated. " +
+                    "Please try again.",
+                    "Privacy Scan Error",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+
+                return;
+            }
+
+            if (settings.Count == 0)
+            {
+                Debug.WriteLine(
+                    "[Privacy Scanner] Scan returned no results.");
+
+                MessageBox.Show(
+                    "The privacy scan returned no results.\n\n" +
+                    "Previously displayed results may be outdated. " +
+                    "Please try again.",
+                    "Privacy Scan Error",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+
+                return;
+            }
+
+            ScannerGrid.ItemsSource = settings;
+
+            UpdateScanSummary(settings);
+
+            LastScanText.Text =
+                $"Last scan: {DateTime.Now:dd.MM.yyyy HH:mm:ss}";
+
+            try
+            {
+                int detectedChanges = await Task.Run(() =>
+                    _changeDetectionService.DetectChanges(settings));
+
+                Debug.WriteLine(
+                    $"[Change Detection] Detected changes: " +
+                    $"{detectedChanges}");
+            }
+            catch (Exception ex) when (
+                ex is DbUpdateException
+                or SqliteException
+                or IOException
+                or UnauthorizedAccessException
+                or InvalidOperationException)
+            {
+                Debug.WriteLine(
+                    $"[Change Detection] Failed: " +
+                    $"{ex.GetType().Name}");
+
+                MessageBox.Show(
+                    "The privacy scan completed successfully, but changes " +
+                    "could not be processed or saved.",
+                    "Change Detection Error",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+
+                return;
+            }
+
+            await LoadChangesAsync();
         }
-        catch (Exception ex) when (
-            ex is UnauthorizedAccessException
-            or IOException
-            or System.Security.SecurityException
-            or System.Runtime.InteropServices.COMException)
+        finally
         {
-            Debug.WriteLine(
-                $"[Privacy Scanner] Scan failed: " +
-                $"{ex.GetType().Name}");
-
-            MessageBox.Show(
-                "Unable to complete the privacy scan. " +
-                "Previously displayed results may be outdated. " +
-                "Please try again.",
-                "Privacy Scan Error",
-                MessageBoxButton.OK,
-                MessageBoxImage.Warning);
-
-            return;
+            SetDatabaseBusy(false);
         }
-
-        if (settings.Count == 0)
-        {
-            Debug.WriteLine(
-                "[Privacy Scanner] Scan returned no results.");
-
-            MessageBox.Show(
-                "The privacy scan returned no results.\n\n" +
-                "Previously displayed results may be outdated. " +
-                "Please try again.",
-                "Privacy Scan Error",
-                MessageBoxButton.OK,
-                MessageBoxImage.Warning);
-
-            return;
-        }
-
-        ScannerGrid.ItemsSource = settings;
-
-        UpdateScanSummary(settings);
-
-        LastScanText.Text =
-            $"Last scan: {DateTime.Now:dd.MM.yyyy HH:mm:ss}";
-
-        try
-        {
-            int detectedChanges =
-                _changeDetectionService.DetectChanges(settings);
-
-            Debug.WriteLine(
-                $"[Change Detection] Detected changes: {detectedChanges}");
-        }
-        catch (Exception ex) when (
-            ex is DbUpdateException
-            or SqliteException
-            or IOException
-            or UnauthorizedAccessException
-            or InvalidOperationException)
-        {
-            Debug.WriteLine(
-                $"[Change Detection] Failed: " +
-                $"{ex.GetType().Name}");
-
-            MessageBox.Show(
-                "The privacy scan completed successfully, but changes " +
-                "could not be processed or saved.",
-                "Change Detection Error",
-                MessageBoxButton.OK,
-                MessageBoxImage.Warning);
-
-            return;
-        }
-
-        LoadChanges();
     }
 
-    private void LoadLastScanTime()
+    private async Task LoadLastScanTimeAsync()
     {
         try
         {
-            DateTime? lastScan =
-                _changeDetectionService.GetLastScanTime();
+            DateTime? lastScan = await Task.Run(() =>
+                _changeDetectionService.GetLastScanTime());
 
             LastScanText.Text = lastScan.HasValue
                 ? $"Last scan: {lastScan.Value:dd.MM.yyyy HH:mm:ss}"
@@ -135,7 +230,7 @@ public partial class MainWindow : Window
             or UnauthorizedAccessException)
         {
             Debug.WriteLine(
-                $"[Privacy Scanner] Failed to load last scan time: " +
+                $"[Last Scan] Failed to load last scan time: " +
                 $"{ex.GetType().Name}");
 
             LastScanText.Text = "Last scan: Unavailable";
@@ -183,15 +278,17 @@ public partial class MainWindow : Window
     // CHANGE HISTORY
     // ==============================
 
-    private void LoadChanges()
+    private async Task LoadChangesAsync()
     {
         try
         {
             bool showIgnored =
                 ShowIgnoredCheckBox.IsChecked == true;
 
-            ChangesGrid.ItemsSource =
-                _historyService.GetChanges(showIgnored);
+            var changes = await Task.Run(() =>
+                _historyService.GetChanges(showIgnored));
+
+            ChangesGrid.ItemsSource = changes;
         }
         catch (Exception ex) when (
             ex is SqliteException
@@ -212,69 +309,113 @@ public partial class MainWindow : Window
         }
     }
 
-    private void Refresh_Click(object sender, RoutedEventArgs e)
+    private async void Refresh_Click(
+    object sender,
+    RoutedEventArgs e)
     {
-        LoadChanges();
+        if (!IsDatabaseAvailable)
+            return;
+
+        SetDatabaseBusy(true);
+
+        try
+        {
+            await LoadChangesAsync();
+        }
+        finally
+        {
+            SetDatabaseBusy(false);
+        }
     }
 
-    private void ToggleIgnore_Click(object sender, RoutedEventArgs e)
+    private async void ToggleIgnore_Click(
+    object sender,
+    RoutedEventArgs e)
     {
+        if (!IsDatabaseAvailable)
+            return;
+
         if (sender is not Button button)
             return;
 
         if (button.DataContext is not ChangeRecord record)
             return;
 
+        int changeId = record.Id;
+        bool isIgnored = record.IsIgnored;
+
+        SetDatabaseBusy(true);
+
         try
         {
-            bool success;
+            try
+            {
+                bool success = await Task.Run(() =>
+                {
+                    if (isIgnored)
+                    {
+                        return _historyService
+                            .UnignoreChange(changeId);
+                    }
 
-            if (record.IsIgnored)
-            {
-                success = _historyService.UnignoreChange(record.Id);
-            }
-            else
-            {
-                success = _historyService.IgnoreChange(record.Id);
-            }
+                    return _historyService
+                        .IgnoreChange(changeId);
+                });
 
-            if (!success)
+                if (!success)
+                {
+                    MessageBox.Show(
+                        "The selected change could not be found.",
+                        "Privacy Guardian",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+                }
+            }
+            catch (Exception ex) when (
+                ex is DbUpdateException
+                or SqliteException
+                or IOException
+                or UnauthorizedAccessException)
             {
+                Debug.WriteLine(
+                    $"[Change History] Failed to update ignore status: " +
+                    $"{ex.GetType().Name}");
+
                 MessageBox.Show(
-                    "The selected change could not be found.",
-                    "Privacy Guardian",
+                    "Unable to update the ignore status of the selected change. " +
+                    "Please try again.",
+                    "Change History Error",
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
+
+                return;
             }
+
+            await LoadChangesAsync();
         }
-        catch (Exception ex) when (
-            ex is DbUpdateException
-            or SqliteException
-            or IOException
-            or UnauthorizedAccessException)
+        finally
         {
-            Debug.WriteLine(
-                $"[Change History] Failed to update ignore status: " +
-                $"{ex.GetType().Name}");
-
-            MessageBox.Show(
-                "Unable to update the ignore status of the selected change. " +
-                "Please try again.",
-                "Change History Error",
-                MessageBoxButton.OK,
-                MessageBoxImage.Warning);
-
-            return;
+            SetDatabaseBusy(false);
         }
-
-        LoadChanges();
     }
 
-    private void ShowIgnoredCheckBox_Click(
-        object sender,
-        RoutedEventArgs e)
+    private async void ShowIgnoredCheckBox_Click(
+    object sender,
+    RoutedEventArgs e)
     {
-        LoadChanges();
+        if (!IsDatabaseAvailable)
+            return;
+
+        SetDatabaseBusy(true);
+
+        try
+        {
+            await LoadChangesAsync();
+        }
+        finally
+        {
+            SetDatabaseBusy(false);
+        }
     }
 
     // ==============================
